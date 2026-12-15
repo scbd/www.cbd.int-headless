@@ -5,9 +5,17 @@
 # =============================================================================
 
 # -----------------------------------------------------------------------------
+# Stage 0: Base (build toolchain shared by dependencies + builder)
+# -----------------------------------------------------------------------------
+FROM node:26-alpine AS base
+
+# Node 26 images ship without yarn or corepack; match package.json "packageManager"
+RUN npm install -g yarn@1.22.22
+
+# -----------------------------------------------------------------------------
 # Stage 1: Dependencies
 # -----------------------------------------------------------------------------
-FROM node:24-alpine AS dependencies
+FROM base AS dependencies
 
 WORKDIR /app
 
@@ -23,7 +31,7 @@ RUN yarn install --frozen-lockfile --network-timeout 100000 --network-concurrenc
 # -----------------------------------------------------------------------------
 # Stage 2: Builder
 # -----------------------------------------------------------------------------
-FROM node:24-alpine AS builder
+FROM base AS builder
 
 WORKDIR /app
 
@@ -37,7 +45,7 @@ RUN yarn build
 # -----------------------------------------------------------------------------
 # Stage 3: Production Runner
 # -----------------------------------------------------------------------------
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 
 WORKDIR /app
 
