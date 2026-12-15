@@ -5,17 +5,22 @@
 # =============================================================================
 
 # -----------------------------------------------------------------------------
+# Stage 0: Base (build toolchain shared by dependencies + builder)
+# -----------------------------------------------------------------------------
+FROM node:26-alpine AS base
+
+# Node 26 images ship without yarn or corepack; match package.json "packageManager"
+RUN npm install -g yarn@1.22.22
+
+# -----------------------------------------------------------------------------
 # Stage 1: Dependencies
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS dependencies
+FROM base AS dependencies
 
 WORKDIR /app
 
 # Install dependencies required for native modules
 RUN apk add --no-cache libc6-compat git
-
-# Node 26 images ship without yarn or corepack; match package.json "packageManager"
-RUN npm install -g yarn@1.22.22
 
 # Copy package files
 COPY package.json yarn.lock ./
@@ -26,7 +31,7 @@ RUN yarn install --frozen-lockfile --network-timeout 100000 --network-concurrenc
 # -----------------------------------------------------------------------------
 # Stage 2: Builder
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS builder
+FROM base AS builder
 
 WORKDIR /app
 
@@ -34,8 +39,8 @@ WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 
-# Build the application (npm: yarn is only installed in the dependencies stage)
-RUN npm run build
+# Build the application
+RUN yarn build
 
 # -----------------------------------------------------------------------------
 # Stage 3: Production Runner
